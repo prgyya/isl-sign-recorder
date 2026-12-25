@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISL sign recorder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f2f5f7;--panel:#fff;--ink:#14212b;--mute:#566772;--line:#d3dce3;--accent:#0b6e8a;--accent-ink:#fff;--rec:#c8321e;--ok:#1e8a4c;--warn:#a65f00}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a21;--panel:#17252f;--ink:#e8eef2;--mute:#9db0bd;--line:#2c3f4c;--accent:#4fb6d3;--accent-ink:#06222c;--rec:#ff6a55;--ok:#4cc582;--warn:#e6a23c}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1.05rem/1.5 "Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 16px 56px}
+h1{font-size:1.8rem;line-height:1.2;margin:0 0 6px}
+.lede{color:var(--mute);max-width:62ch;margin:0 0 20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:20px}
+fieldset{border:0;padding:0;margin:0 0 16px}
+legend{font-weight:700;margin-bottom:6px;padding:0}
+label.row{display:flex;gap:10px;align-items:flex-start;margin:6px 0}
+input[type=checkbox]{width:20px;height:20px;margin-top:3px;accent-color:var(--accent)}
+input[type=text],input[type=number]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:9rem}
+.field{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 14px}
+.hint{color:var(--mute);font-size:.92rem}
+button{font:inherit;font-weight:700;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 16px;cursor:pointer;min-height:44px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.msg{margin:12px 0 0;color:var(--warn);min-height:1.5em}
+.grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.cam{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:4/3}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.side{display:flex;flex-direction:column;gap:12px}
+.who{color:var(--mute)}
+.who b{color:var(--ink)}
+.glyph{font-weight:700;font-size:clamp(5.5rem,16vw,10rem);line-height:1;color:var(--accent);padding:6px 0}
+.glyph.rec{color:var(--rec)}
+.status{min-height:3.2em;font-weight:700}
+.status.warn{color:var(--warn)}.status.rec{color:var(--rec)}.status.ok{color:var(--ok)}
+progress{width:100%;height:14px;accent-color:var(--accent)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:38px;padding:4px 10px;font-weight:400}
+.chip.has{border-color:var(--ok);color:var(--ok)}
+.chip.cur{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.hand{display:flex;gap:8px;align-items:center;color:var(--mute)}
+.hand select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.foot .count{margin-right:auto;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+  <h1>ISL sign recorder</h1>
+  <p class="lede">Students show signs to the webcam. The page saves hand positions as numbers in a CSV file. No photos or video are saved or uploaded.</p>
+
+  <section id="setup" class="card">
+    <fieldset>
+      <legend>Signs to record</legend>
+      <label class="row"><input type="checkbox" id="nums" checked> Numbers 0 to 9 <span class="hint">(two-digit numbers like 15 are signed as 1, then 5, so only single digits are recorded)</span></label>
+      <label class="row"><input type="checkbox" id="alps" checked> Letters A to Z</label>
+    </fieldset>
+    <div class="field">
+      <label for="n">Samples per sign</label>
+      <input type="number" id="n" value="40" min="10" max="200">
+      <span class="hint">40 takes about 10 seconds per sign.</span>
+    </div>
+    <div class="field">
+      <label for="code">School or class code</label>
+      <input type="text" id="code" maxlength="8" placeholder="e.g. PUNE5">
+      <span class="hint">Optional. Added to each student ID so files from different classes never clash. Please don’t use real names.</span>
+    </div>
+    <label class="row"><input type="checkbox" id="consent"> <span>The students (or their parents or guardians) have agreed to take part and to share this data.</span></label>
+    <p style="margin:16px 0 0"><button class="primary" id="start">Start camera</button></p>
+    <p class="msg" id="setupMsg" role="status"></p>
+  </section>
+
+  <section id="stage" hidden>
+    <div class="grid">
+      <div class="cam"><video id="video" playsinline muted></video><canvas id="cv"></canvas></div>
+      <div class="side">
+        <div class="who">Student <b id="sid"></b>, <span id="pos"></span></div>
+        <label class="hand">Hand used
+          <select id="hand"><option value="right">Right hand</option><option value="left">Left hand</option></select>
+        </label>
+        <label class="hand">Variant
+          <select id="variant"><option value="1">1 (main way)</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+          <span class="hint">Only if this sign has more than one accepted way</span>
+        </label>
+        <div class="glyph" id="glyph"></div>
+        <div class="status" id="status" role="status" aria-live="polite"></div>
+        <progress id="bar" value="0" max="40"></progress>
+        <div class="btns">
+          <button class="primary" id="go"></button>
+          <button id="cancel" hidden>Stop and discard</button>
+          <button id="back">Previous sign</button>
+          <button id="skip">Next sign</button>
+          <button id="delSign">Delete this sign</button>
+        </div>
+        <div class="chips" id="chips" aria-label="Signs for this student"></div>
+        <p class="hint">Space bar starts recording. Wrong sign? Pick it from the list and press Record again to replace it, or press Delete this sign. While recording, hold one sign and move the hand slowly closer, farther and tilted.</p>
+      </div>
+    </div>
+    <div class="foot">
+      <span class="count" id="count"></span>
+      <button id="dlStudent">Download this student</button>
+      <button id="dlAll">Download all students</button>
+      <button id="delStudent">Delete this student</button>
+      <button id="next">Next student</button>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import {HandLandmarker, FilesetResolver} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
+
+const $ = id => document.getElementById(id);
+const NUMS = Array.from({length:10}, (_, i) => String(i));
+const ALPS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+const GAP = 150;                         // ms between saved samples
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+let rows = [], exported = new Set();
+let list = [], idx = 0, N = 40, got = 0, student = 1, code = "";
+let pending = [], runId = 0, note = "", hand = "right", variant = "1";
+let mode = "idle";                       // idle | countdown | recording
+let lm = null, lastT = -1, lastSave = 0;
+const video = $("video"), cv = $("cv");
+
+const sid = () => (code ? code + "-" : "") + "S" + String(student).padStart(2, "0");
+
+function setStatus(text, kind = "") { const s = $("status"); s.textContent = text; s.className = "status " + kind; }
+
+function render() {
+  const busy = mode !== "idle", l = list[idx];
+  const mine = rows.filter(r => r.s === sid()), have = {};
+  mine.filter(r => r.h === hand && r.k === variant).forEach(r => { have[r.l] = (have[r.l] || 0) + 1; });
+  $("hand").disabled = $("variant").disabled = busy; $("hand").value = hand; $("variant").value = variant;
+  $("sid").textContent = sid();
+  $("glyph").textContent = l;
+  $("glyph").className = "glyph" + (mode === "recording" ? " rec" : "");
+  $("pos").textContent = `sign ${idx + 1} of ${list.length}`;
+  $("bar").max = N; $("bar").value = mode === "recording" ? got : 0;
+  $("go").textContent = have[l] ? `Re-record ${l}` : `Record ${l}`;
+  $("go").hidden = busy; $("cancel").hidden = !busy;
+  $("skip").disabled = $("back").disabled = $("next").disabled = busy;
+  $("delSign").disabled = busy || !have[l];
+  $("delStudent").disabled = busy || !mine.length;
+  $("dlStudent").disabled = !mine.length; $("dlAll").disabled = !rows.length;
+  $("chips").replaceChildren(...list.map((sg, i) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (i === idx ? " cur" : "") + (have[sg] ? " has" : "");
+    b.textContent = have[sg] ? sg + " ✓" : sg;
+    b.disabled = busy;
+    b.setAttribute("aria-label", `Sign ${sg}, ${have[sg] ? have[sg] + " samples" : "not recorded"}`);
+    b.onclick = () => { idx = i; note = ""; render(); };
+    return b;
+  }));
+  const people = new Set(rows.map(r => r.s)).size;
+  $("count").textContent = `${rows.length} samples from ${people} student${people === 1 ? "" : "s"}`;
+  if (mode === "idle") setStatus(note || `${hand === "left" ? "Left" : "Right"} hand, variant ${variant}. Show the sign for ${l}, then press Record.`, note ? "ok" : "");
+}
+
+// ---- CSV: 2 hand slots (left-most hand in the picture first), 21 points, x/y/z ----
+const HEAD = ["signer", "label", "n_hands", "hand", "variant",
+  ...[0, 1].flatMap(s => Array.from({length:21}, (_, i) => i).flatMap(i => ["x", "y", "z"].map(a => `s${s}_p${i}_${a}`)))];
+const csv = rs => [HEAD.join(","), ...rs.map(r => [r.s, r.l, r.n, r.h, r.k, ...r.v].join(","))].join("\n");
+function download(name, rs) {
+  if (!rs.length) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv(rs)], {type: "text/csv"}));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  rs.forEach(r => exported.add(r.s));
+}
+const downloadStudent = () => download(`isl_${sid()}.csv`, rows.filter(r => r.s === sid()));
+
+window.addEventListener("beforeunload", e => {
+  if (rows.some(r => !exported.has(r.s))) { e.preventDefault(); e.returnValue = ""; }
+});
+
+// ---- capture ----
+const inFrame = h => h.every(p => p.x > 0.01 && p.x < 0.99 && p.y > 0.01 && p.y < 0.99);
+
+function save(hands) {
+  const hs = hands.map(h => h.map(p => [p.x, p.y, p.z]))
+                  .sort((a, b) => a[0][0] - b[0][0]);          // sort by wrist x
+  const v = [];
+  for (let k = 0; k < 2; k++)
+    for (let i = 0; i < 21; i++)
+      v.push(...(hs[k] ? hs[k][i].map(n => +n.toFixed(5)) : [0, 0, 0]));
+  pending.push({s: sid(), l: list[idx], n: hs.length, h: hand, k: variant, v});
+  got = pending.length;
+  $("bar").value = got;
+  if (got >= N) finishSign();
+}
+
+function nextTodo() {
+  const have = new Set(rows.filter(r => r.s === sid() && r.h === hand && r.k === variant).map(r => r.l));
+  for (let k = 1; k <= list.length; k++) { const i = (idx + k) % list.length; if (!have.has(list[i])) return i; }
+  return -1;
+}
+
+function finishSign() {
+  rows = rows.filter(r => !(r.s === sid() && r.l === list[idx] && r.h === hand && r.k === variant)).concat(pending);   // replaces any older take
+  pending = []; got = 0; mode = "idle"; exported.delete(sid());
+  if (variant !== "1") {            // extra variants exist for only some signs, so don't walk through the whole list
+    note = `Saved variant ${variant} of ${list[idx]}. Pick the next sign that has this variant, or download.`; render(); return;
+  }
+  const nxt = nextTodo();
+  if (nxt >= 0) { idx = nxt; note = ""; render(); }
+  else { note = `All signs recorded with the ${hand} hand. Switch “Hand used” to record them with the other hand. The file is downloading.`; render(); downloadStudent(); }
+}
+
+function draw(res) {
+  if (cv.width !== video.videoWidth) { cv.width = video.videoWidth; cv.height = video.videoHeight; }
+  const c = cv.getContext("2d"), W = cv.width, H = cv.height;
+  c.clearRect(0, 0, W, H); c.lineWidth = 3;
+  for (const h of res.landmarks || []) {
+    c.strokeStyle = "#4fe3c1";
+    for (const {start, end} of HandLandmarker.HAND_CONNECTIONS) {
+      c.beginPath(); c.moveTo(h[start].x * W, h[start].y * H); c.lineTo(h[end].x * W, h[end].y * H); c.stroke();
+    }
+    c.fillStyle = "#fff";
+    for (const p of h) { c.beginPath(); c.arc(p.x * W, p.y * H, 4, 0, 7); c.fill(); }
+  }
+}
+
+function loop() {
+  requestAnimationFrame(loop);
+  if (!lm || video.readyState < 2 || video.currentTime === lastT) return;
+  lastT = video.currentTime;
+  const res = lm.detectForVideo(video, performance.now());
+  draw(res);
+  if (mode !== "recording") return;
+  const hands = res.landmarks || [];
+  if (!hands.length) setStatus("No hand found. Move your hand into view and check the light.", "warn");
+  else if (!hands.every(inFrame)) setStatus("Keep your whole hand inside the picture.", "warn");
+  else {
+    setStatus("Recording. Hold the sign and move slowly.", "rec");
+    const t = performance.now();
+    if (t - lastSave >= GAP) { lastSave = t; save(hands); }
+  }
+}
+
+// ---- controls ----
+async function go() {
+  if (mode !== "idle") return;
+  const my = ++runId; note = "";
+  mode = "countdown"; pending = []; got = 0; render();
+  for (let i = 3; i > 0; i--) { setStatus(`Get ready… ${i}`); await sleep(1000); if (my !== runId) return; }
+  mode = "recording"; render();
+}
+$("go").onclick = go;
+document.addEventListener("keydown", e => {
+  if (e.code === "Space" && !$("stage").hidden && e.target.tagName !== "INPUT" && e.target.tagName !== "BUTTON") { e.preventDefault(); go(); }
+});
+$("cancel").onclick = () => { runId++; pending = []; got = 0; mode = "idle"; note = ""; render(); setStatus("Stopped. Nothing from that take was kept.", "warn"); };
+$("skip").onclick = () => { if (mode === "idle") { idx = (idx + 1) % list.length; note = ""; render(); } };
+$("back").onclick = () => { if (mode === "idle") { idx = (idx - 1 + list.length) % list.length; note = ""; render(); } };
+$("delSign").onclick = () => {
+  if (mode !== "idle") return;
+  const l = list[idx], n0 = rows.length;
+  rows = rows.filter(r => !(r.s === sid() && r.l === l && r.h === hand && r.k === variant)); exported.delete(sid());
+  note = ""; render(); setStatus(`Deleted ${n0 - rows.length} samples of ${l} (${hand} hand, variant ${variant}).`, "warn");
+};
+$("delStudent").onclick = () => {
+  if (mode !== "idle" || !confirm(`Delete everything recorded for ${sid()}?`)) return;
+  rows = rows.filter(r => r.s !== sid()); exported.delete(sid()); idx = 0; note = ""; render();
+};
+$("hand").onchange = e => { if (mode === "idle") { hand = e.target.value; idx = 0; note = ""; render(); } };
+$("variant").onchange = e => { if (mode === "idle") { variant = e.target.value; note = ""; render(); } };
+$("next").onclick = () => { if (mode === "idle") { student++; idx = 0; note = ""; render(); } };
+$("dlStudent").onclick = downloadStudent;
+$("dlAll").onclick = () => download(`isl_all_${new Date().toISOString().slice(0, 10)}.csv`, rows);
+
+$("start").onclick = async () => {
+  const msg = t => { $("setupMsg").textContent = t; };
+  list = [...($("nums").checked ? NUMS : []), ...($("alps").checked ? ALPS : [])];
+  if (!list.length) return msg("Choose at least one set of signs.");
+  if (!$("consent").checked) return msg("Please confirm that the students have agreed to take part.");
+  N = Math.max(10, Math.min(200, +$("n").value || 40));
+  code = $("code").value.replace(/[^A-Za-z0-9]/g, "").slice(0, 8).toUpperCase();
+  $("start").disabled = true;
+  try {
+    msg("Loading the hand model. This needs an internet connection and may take a moment…");
+    const fs = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+    lm = await HandLandmarker.createFromOptions(fs, {
+      baseOptions: {modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},
+      runningMode: "VIDEO", numHands: 2,
+      minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5
+    });
+    msg("Waiting for camera permission…");
+    video.srcObject = await navigator.mediaDevices.getUserMedia({video: {width: {ideal: 1280}, height: {ideal: 720}, facingMode: "user"}, audio: false});
+    await video.play();
+    $("setup").hidden = true; $("stage").hidden = false;
+    mode = "idle"; render(); loop();
+  } catch (e) {
+    $("start").disabled = false;
+    msg("Could not start: " + (e.message || e) + ". Check the internet connection and allow camera access. Camera access needs a secure (https) page or a file opened on this computer.");
+  }
+};
+</script>
+</body>
+</html>
