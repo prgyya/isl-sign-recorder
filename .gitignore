@@ -1,3 +1,6 @@
+# Never upload recordings or trained models
+*.csv
+*.joblib
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
